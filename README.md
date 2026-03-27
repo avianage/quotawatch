@@ -75,7 +75,7 @@ services:
       - OAUTH_CLIENT_ID=your_oauth_client_id.apps.googleusercontent.com
       - API_KEY=your_google_api_key
     ports:
-      - "8080:80"  # Change 8087 to any port you prefer
+      - "8080:80"  # Change 8080 to any port you prefer
 ```
 
 Then start the container:

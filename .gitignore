@@ -1,6 +1,9 @@
 # Environment Variables (contains your personal API keys — NEVER commit this)
 .env
 
+# Release notes (local only)
+releases/
+
 # Runtime-generated config (created by entrypoint.sh at container startup)
 html/config.js
 

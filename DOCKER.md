@@ -31,7 +31,7 @@ If you want to deploy these changes to other machines or a production server via
 ### A. Tag and Build the Image
 
 ```bash
-docker build -t avianage/quotawatch:latest .
+docker build -t avianage/quotawatch:v1.1 -t avianage/quotawatch:latest .
 ```
 
 *Note: You can also use version tags like `v1.1` instead of `latest` for better tracking.*
