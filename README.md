@@ -75,7 +75,7 @@ services:
       - OAUTH_CLIENT_ID=your_oauth_client_id.apps.googleusercontent.com
       - API_KEY=your_google_api_key
     ports:
-      - "8087:80"  # Change 8087 to any port you prefer
+      - "8080:80"  # Change 8087 to any port you prefer
 ```
 
 Then start the container:
@@ -84,7 +84,7 @@ Then start the container:
 docker-compose up -d
 ```
 
-Open [http://localhost:8087](http://localhost:8087) in your browser and click **Connect Google**.
+Open [http://localhost:8080](http://localhost:8080) in your browser and click **Connect Google**.
 
 ---
 
@@ -96,7 +96,7 @@ No compose file? No problem:
 docker run -d \
   --name quota-tracker \
   --restart unless-stopped \
-  -p 8087:80 \
+  -p 8080:80 \
   -e SHEET_ID=your_sheet_id \
   -e OAUTH_CLIENT_ID=your_client_id \
   -e API_KEY=your_api_key \
