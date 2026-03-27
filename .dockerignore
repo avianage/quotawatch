@@ -1,0 +1,19 @@
+# Exclude environment variables and local configs
+.env
+html/config.js
+
+# Exclude git metadata
+.git
+.gitignore
+
+# Exclude documentation and meta files
+README.md
+DOCKER.md
+LICENSE
+task.md
+implementation_plan.md
+walkthrough.md
+
+# Exclude temporary files
+tmp/
+.DS_Store

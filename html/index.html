@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <script src="/config.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuotaWatch</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+    <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+    <style>
+        :root {
+            --bg: #0a0b0e;
+            --bg-card: #14151a;
+            --text: #e0e0e0;
+            --text-muted: #888;
+            --green: #00e5a0;
+            --red: #ff4d6a;
+            --border: #2a2b36;
+            --accent: #3a3b46;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        button {
+            cursor: pointer;
+            font-family: 'JetBrains Mono', monospace;
+            border: none;
+            border-radius: 4px;
+            color: var(--text);
+            background: var(--accent);
+            padding: 6px 12px;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        button:hover {
+            background: #4a4b56;
+        }
+
+        input {
+            font-family: 'JetBrains Mono', monospace;
+            background: #111;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 8px;
+            border-radius: 4px;
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+            margin-top: 5px;
+        }
+
+        header {
+            background: var(--bg-card);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            letter-spacing: -1px;
+        }
+
+        #global-summary {
+            background: #111;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            border: 1px solid var(--border);
+        }
+
+        #btn-settings {
+            font-size: 1.2rem;
+            background: transparent;
+            padding: 5px;
+        }
+
+        main {
+            padding: 30px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .platform-group {
+            margin-bottom: 40px;
+        }
+
+        .platform-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+
+        .platform-header h2 {
+            margin: 0;
+            color: #fff;
+        }
+
+        .best-account-banner {
+            background: rgba(0, 229, 160, 0.1);
+            color: var(--green);
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            display: inline-block;
+            font-size: 0.9em;
+            border: 1px solid rgba(0, 229, 160, 0.2);
+        }
+
+        .accounts-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .account-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .account-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .account-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .account-header h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            color: #fff;
+        }
+
+        .model-item {
+            background: #0f1014;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: border-color 0.3s ease;
+        }
+
+        .model-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            box-shadow: 0 0 8px currentColor;
+            flex-shrink: 0;
+        }
+
+        .model-item.available {
+            border-left: 3px solid var(--green);
+        }
+
+        .model-item.available .status-indicator {
+            color: var(--green);
+            background: var(--green);
+        }
+
+        .model-item.exhausted {
+            border-left: 3px solid var(--red);
+        }
+
+        .model-item.exhausted .status-indicator {
+            color: var(--red);
+            background: var(--red);
+        }
+
+        .model-name {
+            font-weight: bold;
+            font-size: 0.95em;
+            word-break: break-all;
+        }
+
+        .countdown {
+            font-size: 0.85em;
+            color: var(--text-muted);
+            font-family: monospace;
+            letter-spacing: 1px;
+        }
+
+        .model-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 5px;
+        }
+
+        .btn-status {
+            font-size: 0.8em;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .toggle-exhaust {
+            background: rgba(255, 77, 106, 0.15);
+            color: var(--red);
+            border: 1px solid rgba(255, 77, 106, 0.3);
+        }
+
+        .toggle-exhaust:hover {
+            background: rgba(255, 77, 106, 0.3);
+            border-color: var(--red);
+        }
+
+        .toggle-avail {
+            background: rgba(0, 229, 160, 0.15);
+            color: var(--green);
+            border: 1px solid rgba(0, 229, 160, 0.3);
+        }
+
+        .toggle-avail:hover {
+            background: rgba(0, 229, 160, 0.3);
+            border-color: var(--green);
+        }
+
+        .btn-icon {
+            background: transparent;
+            padding: 4px 6px;
+            font-size: 1.1em;
+            opacity: 0.7;
+        }
+
+        .btn-icon:hover {
+            opacity: 1;
+            transform: scale(1.1);
+            background: transparent;
+        }
+
+        .btn-add-platform {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            border: 1px dashed var(--border);
+            background: transparent;
+            color: var(--text-muted);
+            border-radius: 8px;
+            margin-top: 20px;
+            font-size: 1.1em;
+        }
+
+        .btn-add-platform:hover {
+            background: var(--bg-card);
+            color: #fff;
+            border-color: #fff;
+        }
+
+        /* Modals */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal.hidden {
+            display: none;
+        }
+
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 30px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #fff;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .loader {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--green);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #global-msg {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        .config-row {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 12px;
+        }
+
+        .config-row label {
+            color: var(--text-muted);
+            font-size: 0.8em;
+            margin-bottom: 4px;
+        }
+
+        .config-row span {
+            color: var(--text);
+            font-size: 0.85em;
+            background: #111;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            word-break: break-all;
+        }
+
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                gap: 10px;
+                padding: 10px;
+                text-align: center;
+            }
+
+            main {
+                padding: 15px;
+            }
+
+            .accounts-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>QuotaWatch</h1>
+        <div id="global-summary">Available: 0 | Exhausted: 0</div>
+        <button id="btn-settings" title="Settings">⚙️</button>
+    </header>
+
+    <main id="dashboard">
+        <div class="loader" id="dashboard-loader"></div>
+        <div id="dashboard-content"></div>
+    </main>
+
+    <!-- Settings Modal (READ ONLY — credentials come from .env) -->
+    <div id="modal-settings" class="modal hidden">
+        <div class="modal-content">
+            <h2>Settings</h2>
+            <p style="color: var(--text-muted); font-size: 0.8em; margin-bottom: 20px;">
+                Credentials are loaded from your server's <code>.env</code> file. To change them, update
+                <code>.env</code> and restart the container.
+            </p>
+            <div class="config-row">
+                <label>Google Sheet ID</label>
+                <span id="display-sheet-id">—</span>
+            </div>
+            <div class="config-row">
+                <label>OAuth Client ID</label>
+                <span id="display-client-id">—</span>
+            </div>
+            <div class="config-row">
+                <label>API Key</label>
+                <span id="display-api-key">—</span>
+            </div>
+            <div id="settings-status" style="margin-top: 10px; color: var(--text-muted); font-size: 0.9em;"></div>
+            <div class="modal-actions">
+                <button id="btn-close-settings" style="background: transparent;">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Overlay -->
+    <div id="modal-login" class="modal hidden">
+        <div class="modal-content" style="text-align: center;">
+            <h2>QuotaWatch</h2>
+            <p style="color: var(--text-muted); margin-bottom: 30px;">Connect your Google Account to access the
+                spreadsheet.</p>
+            <button id="btn-login"
+                style="background: var(--green); color: #000; font-weight: bold; padding: 10px 20px; font-size: 1.1em; width: 100%;">Connect
+                Google</button>
+        </div>
+    </div>
+
+    <!-- Exhaust Modal -->
+    <div id="modal-exhaust" class="modal hidden">
+        <div class="modal-content">
+            <h2>Mark Exhausted</h2>
+            <p style="color: var(--text-muted); font-size: 0.9em; margin-bottom: 20px;">Enter the exact reset date &amp;
+                time shown in the quota popup.</p>
+            <label>Reset Date &amp; Time</label>
+            <input type="datetime-local" id="input-reset-time">
+            <div class="modal-actions">
+                <button id="btn-cancel-exhaust" style="background: transparent;">Cancel</button>
+                <button id="btn-confirm-exhaust"
+                    style="background: var(--red); color: #fff; font-weight: bold;">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Config from .env via config.js ---
+        const config = {
+            sheetId: window.QUOTA_CONFIG.sheetId,
+            clientId: window.QUOTA_CONFIG.oauthClientId,
+            apiKey: window.QUOTA_CONFIG.apiKey
+        };
+
+        let tokenClient;
+        let accessToken = null;
+        let dbRows = [];
+        let currentExhaustingModelIndex = null;
+        let countdownInterval = null;
+        let gapiInited = false;
+        let gisInited = false;
+
+        // --- UI Listeners ---
+        document.getElementById('btn-settings').onclick = openSettings;
+        document.getElementById('btn-close-settings').onclick = () =>
+            document.getElementById('modal-settings').classList.add('hidden');
+        document.getElementById('btn-login').onclick = requestToken;
+        document.getElementById('btn-cancel-exhaust').onclick = () => {
+            document.getElementById('modal-exhaust').classList.add('hidden');
+            currentExhaustingModelIndex = null;
+        };
+        document.getElementById('btn-confirm-exhaust').onclick = confirmExhaust;
+
+        // --- Load APIs ---
+        function gapiLoaded() {
+            gapi.load('client', () => { gapiInited = true; checkAutoStart(); });
+        }
+        function gisLoaded() {
+            gisInited = true; checkAutoStart();
+        }
+
+        async function checkAutoStart() {
+            if (!gapiInited || !gisInited) return;
+
+            if (!config.apiKey || !config.clientId || !config.sheetId) {
+                document.getElementById('modal-login').classList.remove('hidden');
+                document.getElementById('modal-login').querySelector('p').textContent =
+                    'Error: Missing credentials in config.js. Check your .env file and restart the container.';
+                document.getElementById('btn-login').style.display = 'none';
+                return;
+            }
+
+            try {
+                await gapi.client.init({
+                    apiKey: config.apiKey,
+                    discoveryDocs: ['https://sheets.googleapis.com/$discovery/rest?version=v4'],
+                });
+                initTokenClient();
+                document.getElementById('modal-login').classList.remove('hidden');
+            } catch (err) {
+                console.error('GAPI Init Error:', err);
+                document.getElementById('modal-login').querySelector('p').textContent =
+                    'Failed to initialize API. Check your credentials in .env.';
+            }
+        }
+
+        function initTokenClient() {
+            if (!config.clientId) return;
+            tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: config.clientId,
+                scope: 'https://www.googleapis.com/auth/spreadsheets',
+                callback: (tokenResponse) => {
+                    if (tokenResponse && tokenResponse.access_token) {
+                        accessToken = tokenResponse.access_token;
+                        document.getElementById('modal-login').classList.add('hidden');
+                        fetchSheetData();
+                    } else {
+                        alert('Authentication failed. Please try again.');
+                    }
+                },
+            });
+        }
+
+        function requestToken() {
+            if (tokenClient) {
+                tokenClient.requestAccessToken({ prompt: '' });
+            } else {
+                alert('API not ready yet. Wait a moment and try again.');
+            }
+        }
+
+        function openSettings() {
+            document.getElementById('display-sheet-id').textContent = config.sheetId || 'Not set';
+            document.getElementById('display-client-id').textContent = config.clientId || 'Not set';
+            document.getElementById('display-api-key').textContent =
+                config.apiKey ? config.apiKey.slice(0, 8) + '••••••••••••••••' : 'Not set';
+            document.getElementById('modal-settings').classList.remove('hidden');
+        }
+
+        // --- Data Logic ---
+        async function fetchSheetData() {
+            showLoader(true);
+            try {
+                const res = await gapi.client.sheets.spreadsheets.values.get({
+                    spreadsheetId: config.sheetId,
+                    range: 'Sheet1!A:E',
+                });
+                const values = res.result.values;
+
+                // FIX 1: Only reinitialize if sheet is truly empty (no rows at all),
+                // or if row 1 exists but isn't our headers.
+                // Never wipe the sheet just because there are no data rows beyond headers.
+                if (!values || values.length === 0) {
+                    await initializeDefaultSheet();
+                } else if (values.length === 1 && values[0][0] !== 'Platform') {
+                    await initializeDefaultSheet();
+                } else {
+                    parseAndRender(values);
+                }
+            } catch (err) {
+                console.error(err);
+                if (err.status === 401 || err.status === 403) {
+                    document.getElementById('modal-login').classList.remove('hidden');
+                } else if (err.status === 400) {
+                    alert("Sheet tab not found. Make sure your first sheet tab is named exactly 'Sheet1'.");
+                } else {
+                    alert('Error fetching data: ' + (err.result?.error?.message || 'Check Sheet ID and network.'));
+                }
+            }
+            showLoader(false);
+        }
+
+        async function initializeDefaultSheet() {
+            const headers = ["Platform", "Account", "Model", "Status", "Reset DateTime"];
+            const defaults = [
+                ["Antigravity", "Account 1", "Gemini 3.1 Pro (High)", "Available", ""],
+                ["Antigravity", "Account 1", "Gemini 3.1 Pro (Low)", "Available", ""],
+                ["Antigravity", "Account 1", "Gemini 3 Flash", "Available", ""],
+                ["Antigravity", "Account 1", "Claude Sonnet 4.6 Thinking", "Available", ""],
+                ["Antigravity", "Account 1", "Claude Opus 4.6 Thinking", "Available", ""],
+                ["Antigravity", "Account 1", "GPT-OSS 120B", "Available", ""]
+            ];
+            try {
+                await gapi.client.sheets.spreadsheets.values.update({
+                    spreadsheetId: config.sheetId,
+                    range: 'Sheet1!A1',
+                    valueInputOption: 'RAW',
+                    resource: { values: [headers, ...defaults] }
+                });
+                await fetchSheetData();
+            } catch (e) {
+                console.error('Init error', e);
+                alert("Failed to initialize sheet with default data.");
+            }
+        }
+
+        function parseAndRender(values) {
+            dbRows = [];
+            for (let i = 1; i < values.length; i++) {
+                const row = values[i];
+                if (!row[0] && !row[1] && !row[2]) continue;
+                dbRows.push({
+                    rowIndex: i + 1,
+                    platform: row[0] || '',
+                    account: row[1] || '',
+                    model: row[2] || '',
+                    status: row[3] || 'Available',
+                    resetTime: row[4] || ''
+                });
+            }
+            renderDashboard();
+            updateGlobalSummary();
+        }
+
+        async function fullSyncSheets() {
+            showLoader(true);
+            try {
+                await gapi.client.sheets.spreadsheets.values.clear({
+                    spreadsheetId: config.sheetId,
+                    range: 'Sheet1!A2:E'
+                });
+                if (dbRows.length > 0) {
+                    const values = dbRows.map(r => [r.platform, r.account, r.model, r.status, r.resetTime]);
+                    await gapi.client.sheets.spreadsheets.values.update({
+                        spreadsheetId: config.sheetId,
+                        range: 'Sheet1!A2',
+                        valueInputOption: 'RAW',  // FIX 2: RAW prevents Sheets from mangling datetime strings        
+                        resource: { values }
+                    });
+                }
+                await fetchSheetData();
+            } catch (err) {
+                console.error("Sync error", err);
+                alert("Failed to sync changes.");
+                showLoader(false);
+            }
+        }
+
+        // --- UI Rendering ---
+        function renderDashboard() {
+            const container = document.getElementById('dashboard-content');
+            container.innerHTML = '';
+
+            if (dbRows.length === 0) {
+                container.innerHTML = `<div id="global-msg">No data found. Add a platform to get started.</div>`;
+            }
+
+            const platforms = {};
+            dbRows.forEach(row => {
+                const p = row.platform || 'Unknown';
+                const a = row.account || 'Unknown';
+                if (!platforms[p]) platforms[p] = { accounts: {} };
+                if (!platforms[p].accounts[a]) platforms[p].accounts[a] = { models: [], availableCount: 0 };
+                platforms[p].accounts[a].models.push(row);
+                if (row.status === 'Available') platforms[p].accounts[a].availableCount++;
+            });
+
+            for (const pName in platforms) {
+                const plat = platforms[pName];
+                let bestAccount = null, maxAvail = -1;
+                for (const aName in plat.accounts) {
+                    if (plat.accounts[aName].availableCount > maxAvail) {
+                        maxAvail = plat.accounts[aName].availableCount;
+                        bestAccount = aName;
+                    }
+                }
+
+                const pDiv = document.createElement('div');
+                pDiv.className = 'platform-group';
+
+                const showBanner = bestAccount && maxAvail > 0 && Object.keys(plat.accounts).length > 1;
+                const bestBanner = showBanner
+                    ? `<div class="best-account-banner">⭐ Best Account: ${escapeHTML(bestAccount)} (${maxAvail} available)</div>`
+                    : '';
+
+                pDiv.innerHTML = `
+                    <div class="platform-header">
+                        <h2>${escapeHTML(pName)}</h2>
+                        <div>
+                            <button class="btn-icon rename-plat-btn" data-platform="${escapeHTML(pName)}" title="Rename Platform">✏️</button>
+                            <button class="btn-icon add-acc-btn" data-platform="${escapeHTML(pName)}" title="Add Account">➕</button>
+                            <button class="btn-icon del-plat-btn" data-platform="${escapeHTML(pName)}" title="Delete Platform">🗑️</button>
+                        </div>
+                    </div>
+                    ${bestBanner}
+                    <div class="accounts-container"></div>
+                `;
+
+                const accContainer = pDiv.querySelector('.accounts-container');
+
+                for (const aName in plat.accounts) {
+                    const acc = plat.accounts[aName];
+                    const aDiv = document.createElement('div');
+                    aDiv.className = 'account-card';
+                    aDiv.innerHTML = `
+                        <div class="account-header">
+                            <h3>${escapeHTML(aName)}</h3>
+                            <div>
+                                <button class="btn-icon rename-acc-btn" data-platform="${escapeHTML(pName)}" data-account="${escapeHTML(aName)}" title="Rename Account">✏️</button>
+                                <button class="btn-icon add-mod-btn" data-platform="${escapeHTML(pName)}" data-account="${escapeHTML(aName)}" title="Add Model">➕</button>
+                                <button class="btn-icon del-acc-btn" data-platform="${escapeHTML(pName)}" data-account="${escapeHTML(aName)}" title="Delete Account">🗑️</button>
+                            </div>
+                        </div>
+                        <div class="models-container"></div>
+                    `;
+
+                    const modContainer = aDiv.querySelector('.models-container');
+                    acc.models.forEach(model => {
+                        const isAvail = model.status === 'Available';
+                        const mDiv = document.createElement('div');
+                        mDiv.className = 'model-item ' + (isAvail ? 'available' : 'exhausted');
+                        const countdownHTML = (!isAvail && model.resetTime)
+                            ? `<div class="countdown" data-reset="${model.resetTime}">calculating...</div>`
+                            : '';
+                        mDiv.innerHTML = `
+                            <div class="model-info">
+                                <span class="status-indicator"></span>
+                                <span class="model-name">${escapeHTML(model.model)}</span>
+                            </div>
+                            ${countdownHTML}
+                            <div class="model-actions">
+                                ${isAvail
+                                ? `<button class="btn-status toggle-exhaust" data-index="${model.rowIndex}">Mark Exhausted</button>`
+                                : `<button class="btn-status toggle-avail" data-index="${model.rowIndex}">Mark Available</button>`
+                            }
+                                <div>
+                                    <button class="btn-icon rename-mod-btn" data-index="${model.rowIndex}" title="Rename Model">✏️</button>
+                                    <button class="btn-icon del-mod-btn" data-index="${model.rowIndex}" title="Delete Model">🗑️</button>
+                                </div>
+                            </div>
+                        `;
+                        modContainer.appendChild(mDiv);
+                    });
+
+                    accContainer.appendChild(aDiv);
+                }
+                container.appendChild(pDiv);
+            }
+
+            const btnAddPlatform = document.createElement('button');
+            btnAddPlatform.className = 'btn-add-platform';
+            btnAddPlatform.textContent = '+ Add Platform';
+            btnAddPlatform.onclick = addPlatform;
+            container.appendChild(btnAddPlatform);
+
+            attachDashboardEvents();
+            startCountdownLoop();
+        }
+
+        function updateGlobalSummary() {
+            let avail = 0, exh = 0;
+            dbRows.forEach(r => { if (r.status === 'Available') avail++; else exh++; });
+            document.getElementById('global-summary').textContent = `Available: ${avail} | Exhausted: ${exh}`;
+        }
+
+        // --- Event Handlers ---
+        function attachDashboardEvents() {
+            document.querySelectorAll('.toggle-exhaust').forEach(btn => {
+                btn.onclick = (e) => {
+                    currentExhaustingModelIndex = parseInt(e.target.dataset.index);
+                    const now = new Date();
+                    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                    document.getElementById('input-reset-time').value = now.toISOString().slice(0, 16);
+                    document.getElementById('modal-exhaust').classList.remove('hidden');
+                };
+            });
+
+            document.querySelectorAll('.toggle-avail').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const idx = parseInt(e.target.dataset.index);
+                    const row = dbRows.find(r => r.rowIndex === idx);
+                    if (row) {
+                        row.status = 'Available';
+                        row.resetTime = '';
+                        await updateSpecificRow(row);
+                        renderDashboard();
+                        updateGlobalSummary();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.add-acc-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const platform = e.target.dataset.platform;
+                    const account = prompt('New Account name:');
+                    if (account && account.trim()) {
+                        const defaultModels = [
+                            "Gemini 3.1 Pro (High)", "Gemini 3.1 Pro (Low)", "Gemini 3 Flash",
+                            "Claude Sonnet 4.6 Thinking", "Claude Opus 4.6 Thinking", "GPT-OSS 120B"
+                        ];
+                        const useDefaults = platform === 'Antigravity' && confirm('Add default Antigravity models to this account?');
+                        const models = useDefaults ? defaultModels : [prompt('First model name:') || 'New Model'];
+                        models.forEach(m => {
+                            dbRows.push({ rowIndex: dbRows.length + 2, platform, account: account.trim(), model: m, status: 'Available', resetTime: '' });
+                        });
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.add-mod-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const platform = e.target.dataset.platform;
+                    const account = e.target.dataset.account;
+                    const model = prompt('New Model name:');
+                    if (model && model.trim()) {
+                        dbRows.push({ rowIndex: dbRows.length + 2, platform, account, model: model.trim(), status: 'Available', resetTime: '' });
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.del-plat-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const platform = e.target.dataset.platform;
+                    if (confirm(`Delete platform "${platform}" and ALL its accounts and models?`)) {
+                        dbRows = dbRows.filter(r => r.platform !== platform);
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.del-acc-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const platform = e.target.dataset.platform;
+                    const account = e.target.dataset.account;
+                    if (confirm(`Delete account "${account}" and all its models?`)) {
+                        dbRows = dbRows.filter(r => !(r.platform === platform && r.account === account));
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.del-mod-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    if (confirm("Delete this model?")) {
+                        const idx = parseInt(e.target.dataset.index);
+                        dbRows = dbRows.filter(r => r.rowIndex !== idx);
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.rename-plat-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const p = e.target.dataset.platform;
+                    const newName = prompt('New Platform name:', p);
+                    if (newName && newName.trim() && newName !== p) {
+                        dbRows.forEach(r => { if (r.platform === p) r.platform = newName.trim(); });
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.rename-acc-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const p = e.target.dataset.platform;
+                    const a = e.target.dataset.account;
+                    const newName = prompt('New Account name:', a);
+                    if (newName && newName.trim() && newName !== a) {
+                        dbRows.forEach(r => { if (r.platform === p && r.account === a) r.account = newName.trim(); });
+                        await fullSyncSheets();
+                    }
+                };
+            });
+
+            document.querySelectorAll('.rename-mod-btn').forEach(btn => {
+                btn.onclick = async (e) => {
+                    const idx = parseInt(e.target.dataset.index);
+                    const row = dbRows.find(r => r.rowIndex === idx);
+                    if (row) {
+                        const newName = prompt('New Model name:', row.model);
+                        if (newName && newName.trim() && newName !== row.model) {
+                            row.model = newName.trim();
+                            await updateSpecificRow(row, true);
+                            renderDashboard();
+                        }
+                    }
+                };
+            });
+        }
+
+        async function addPlatform() {
+            const p = prompt('Platform name (e.g. Claude.ai, ChatGPT):');
+            if (!p || !p.trim()) return;
+            const a = prompt('First account name (e.g. Gmail 1):');
+            if (!a || !a.trim()) return;
+            const m = prompt('First model name:');
+            if (!m || !m.trim()) return;
+            dbRows.push({ rowIndex: dbRows.length + 2, platform: p.trim(), account: a.trim(), model: m.trim(), status: 'Available', resetTime: '' });
+            await fullSyncSheets();
+        }
+
+        async function confirmExhaust() {
+            const timeStr = document.getElementById('input-reset-time').value;
+            if (!timeStr) { alert("Please specify a reset time."); return; }
+            document.getElementById('modal-exhaust').classList.add('hidden');
+            const row = dbRows.find(r => r.rowIndex === currentExhaustingModelIndex);
+            if (row) {
+                row.status = 'Exhausted';
+                row.resetTime = timeStr;
+                await updateSpecificRow(row);
+                renderDashboard();
+                updateGlobalSummary();
+            }
+            currentExhaustingModelIndex = null;
+        }
+
+        // FIX 2: Use RAW valueInputOption so Google Sheets never parses/mangles
+        // the datetime string into a serial number or reformatted date.
+        // This ensures the exact string (e.g. "2026-03-26T18:30") is stored and
+        // read back correctly after container restarts.
+        async function updateSpecificRow(row, fullRow = false) {
+            const range = fullRow
+                ? `Sheet1!A${row.rowIndex}:E${row.rowIndex}`
+                : `Sheet1!D${row.rowIndex}:E${row.rowIndex}`;
+            const values = fullRow
+                ? [[row.platform, row.account, row.model, row.status, row.resetTime]]
+                : [[row.status, row.resetTime]];
+            try {
+                await gapi.client.sheets.spreadsheets.values.update({
+                    spreadsheetId: config.sheetId,
+                    range,
+                    valueInputOption: 'RAW',  // was 'USER_ENTERED' — Sheets was converting datetimes to serial numbers
+                    resource: { values }
+                });
+            } catch (err) {
+                console.error("Failed to update row", err);
+            }
+        }
+
+        // --- Countdown Timer ---
+        function startCountdownLoop() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            function tick() {
+                const now = Date.now();
+                document.querySelectorAll('.countdown').forEach(el => {
+                    const resetTime = new Date(el.dataset.reset).getTime();
+                    const diff = resetTime - now;
+                    if (isNaN(diff)) { el.textContent = 'Invalid date'; return; }
+                    if (diff <= 0) {
+                        el.textContent = "Reset now! — refresh the page";
+                        el.style.color = 'var(--green)';
+                        return;
+                    }
+                    el.style.color = 'var(--text-muted)';
+                    const d = Math.floor(diff / 86400000);
+                    const h = Math.floor((diff % 86400000) / 3600000);
+                    const m = Math.floor((diff % 3600000) / 60000);
+                    const s = Math.floor((diff % 60000) / 1000);
+                    el.textContent = (d > 0 ? `${d}d ` : '') + `${pad(h)}:${pad(m)}:${pad(s)}`;
+                });
+            }
+            tick();
+            countdownInterval = setInterval(tick, 1000);
+        }
+
+        // --- Utils ---
+        function pad(n) { return n < 10 ? '0' + n : n; }
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.toString()
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+        function showLoader(show) {
+            document.getElementById('dashboard-loader').style.display = show ? 'block' : 'none';
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,14 @@
+# Environment Variables (contains your personal API keys — NEVER commit this)
+.env
+
+# Runtime-generated config (created by entrypoint.sh at container startup)
+html/config.js
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+docker-compose.yml
